@@ -1,0 +1,65 @@
+PODS:
+  - Flutter (1.0.0)
+  - package_info_plus (0.4.5):
+    - Flutter
+  - sensors_plus (0.0.1):
+    - Flutter
+  - shared_preferences_foundation (0.0.1):
+    - Flutter
+    - FlutterMacOS
+  - TrustDecisionLiveness (3.3.2)
+  - TrustDecisionPro (5.3.4):
+    - TrustDecisionPro/FMDeviceManagerFramework (= 5.3.4)
+    - TrustDecisionPro/TDCorePlugin (= 5.3.4)
+    - TrustDecisionPro/TDMobRisk (= 5.3.4)
+  - TrustDecisionPro/FMDeviceManagerFramework (5.3.4)
+  - TrustDecisionPro/TDCorePlugin (5.3.4)
+  - TrustDecisionPro/TDMobRisk (5.3.4)
+  - trustdevice_pro_plugin (1.5.4):
+    - Flutter
+    - TrustDecisionPro
+  - webview_flutter_wkwebview (0.0.1):
+    - Flutter
+    - FlutterMacOS
+
+DEPENDENCIES:
+  - Flutter (from `Flutter`)
+  - package_info_plus (from `.symlinks/plugins/package_info_plus/ios`)
+  - sensors_plus (from `.symlinks/plugins/sensors_plus/ios`)
+  - shared_preferences_foundation (from `.symlinks/plugins/shared_preferences_foundation/darwin`)
+  - TrustDecisionLiveness (= 3.3.2)
+  - trustdevice_pro_plugin (from `.symlinks/plugins/trustdevice_pro_plugin/ios`)
+  - webview_flutter_wkwebview (from `.symlinks/plugins/webview_flutter_wkwebview/darwin`)
+
+SPEC REPOS:
+  trunk:
+    - TrustDecisionLiveness
+    - TrustDecisionPro
+
+EXTERNAL SOURCES:
+  Flutter:
+    :path: Flutter
+  package_info_plus:
+    :path: ".symlinks/plugins/package_info_plus/ios"
+  sensors_plus:
+    :path: ".symlinks/plugins/sensors_plus/ios"
+  shared_preferences_foundation:
+    :path: ".symlinks/plugins/shared_preferences_foundation/darwin"
+  trustdevice_pro_plugin:
+    :path: ".symlinks/plugins/trustdevice_pro_plugin/ios"
+  webview_flutter_wkwebview:
+    :path: ".symlinks/plugins/webview_flutter_wkwebview/darwin"
+
+SPEC CHECKSUMS:
+  Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
+  package_info_plus: af8e2ca6888548050f16fa2f1938db7b5a5df499
+  sensors_plus: b70a93b69dafdabd26ce4ac3f4d0529ab9acc4ca
+  shared_preferences_foundation: 7036424c3d8ec98dfe75ff1667cb0cd531ec82bb
+  TrustDecisionLiveness: 1b522a99c6b7463d8e22a0d29676a6e98fc6fdb0
+  TrustDecisionPro: 727a5b3ef1e85d115f8a2a17efb4e83edba6dc0e
+  trustdevice_pro_plugin: 2d99e796fb05a3130369e74903254aec1a29f237
+  webview_flutter_wkwebview: 8ebf4fded22593026f7dbff1fbff31ea98573c8d
+
+PODFILE CHECKSUM: 9babb5e33d90dfde423a9cbad72fe655f001a853
+
+COCOAPODS: 1.17.0
