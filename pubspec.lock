@@ -368,9 +368,10 @@ packages:
   tdbehavior:
     dependency: "direct main"
     description:
-      path: ".."
-      relative: true
-    source: path
+      name: tdbehavior
+      sha256: e93a3ffe023e878909ae84900933987a1b0fe001a3ab20aff122e97308555a17
+      url: "https://pub.dev"
+    source: hosted
     version: "1.6.1"
   term_glyph:
     dependency: transitive

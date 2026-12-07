@@ -31,8 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
 
-  tdbehavior:
-    path: ..
+  tdbehavior: 1.6.1
   trustdevice_pro_plugin: ^1.5.5
   http: ^1.1.0
   webview_flutter: ^4.10.0
