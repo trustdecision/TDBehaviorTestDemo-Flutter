@@ -24,6 +24,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "cpuTimeMs" -> result.success(Process.getElapsedCpuTime())
                 "pssKb" -> result.success(Debug.getPss())
+                "writePerformanceResult" -> {
+                    val content = call.argument<String>("content") ?: ""
+                    val output = filesDir.resolve("performance_result.json")
+                    output.writeText(content)
+                    result.success(output.absolutePath)
+                }
                 else -> result.notImplemented()
             }
         }

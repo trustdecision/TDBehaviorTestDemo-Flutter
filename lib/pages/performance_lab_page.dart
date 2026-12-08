@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +21,8 @@ class PerformanceLabPage extends StatefulWidget {
 
 class _PerformanceLabPageState extends State<PerformanceLabPage> {
   static const _native = MethodChannel('tdbehavior_test_demo/native');
+  static const _autorun = bool.fromEnvironment('TD_PERF_AUTORUN');
+  static const _idleOnly = bool.fromEnvironment('TD_PERF_IDLE_ONLY');
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _accountFocus = FocusNode();
@@ -26,6 +30,8 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
   final _touchTargetKey = GlobalKey();
   final _scrollTargetKey = GlobalKey();
   final List<Map<String, Object?>> _scenarios = [];
+  final List<double> _frameDurationsMs = [];
+  final List<int> _memorySamples = [];
   bool _running = false;
   int _completed = 0;
   int _slowFrames = 0;
@@ -35,6 +41,14 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
   String _frames = '—';
   String _collect = '—';
   String? _latestResult;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_autorun) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _run());
+    }
+  }
 
   @override
   void dispose() {
@@ -52,19 +66,40 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
       _completed = 0;
       _slowFrames = 0;
       _scenarios.clear();
+      _frameDurationsMs.clear();
+      _memorySamples.clear();
       _latestResult = null;
     });
     final suite = Stopwatch()..start();
     final cpuBefore = await _cpuTime();
     final memoryBefore = await _memoryBytes();
+    _memorySamples.add(memoryBefore);
+    var samplingMemory = false;
+    final memoryTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (samplingMemory) return;
+      samplingMemory = true;
+      _memorySamples.add(await _memoryBytes());
+      samplingMemory = false;
+    });
     void timings(List<FrameTiming> values) {
-      _slowFrames += values
-          .where((f) => f.totalSpan.inMilliseconds >= 32)
-          .length;
+      for (final timing in values) {
+        final durationMs = timing.totalSpan.inMicroseconds / 1000.0;
+        _frameDurationsMs.add(durationMs);
+        if (durationMs >= 32) _slowFrames++;
+      }
     }
 
     WidgetsBinding.instance.addTimingsCallback(timings);
     try {
+      if (_idleOnly) {
+        await _measure(
+          'network_monitor_idle_20s',
+          'Network monitor idle workload · 20 seconds',
+          () => Future<void>.delayed(const Duration(seconds: 20)),
+        );
+        await _finishRun(suite, cpuBefore, memoryBefore, collectCallMs: null);
+        return;
+      }
       await _measure(
         'idle_and_sensors',
         '1/11 · Sensors and idle workload',
@@ -167,27 +202,12 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
         if (result['code'] != 0) throw StateError('${result['msg']}');
       });
       collectWatch.stop();
-      suite.stop();
-      final cpuDelta = (await _cpuTime()) - cpuBefore;
-      final memoryDelta =
-          ((await _memoryBytes()) - memoryBefore) / (1024 * 1024);
-      final result = {
-        'suite_wall_ms': suite.elapsedMilliseconds,
-        'suite_cpu_ms': cpuDelta,
-        'memory_delta_mb': double.parse(memoryDelta.toStringAsFixed(2)),
-        'jank_32ms': _slowFrames,
-        'collect_call_ms': collectWatch.elapsedMilliseconds,
-        'scenarios': _scenarios,
-      };
-      setState(() {
-        _status = 'Completed · all behavior collectors exercised';
-        _cpu = '$cpuDelta ms';
-        _memory =
-            '${memoryDelta >= 0 ? '+' : ''}${memoryDelta.toStringAsFixed(2)} MB';
-        _frames = '$_slowFrames frames';
-        _collect = '${collectWatch.elapsedMilliseconds} ms';
-        _latestResult = const JsonEncoder.withIndent('  ').convert(result);
-      });
+      await _finishRun(
+        suite,
+        cpuBefore,
+        memoryBefore,
+        collectCallMs: collectWatch.elapsedMilliseconds,
+      );
     } catch (error) {
       if (mounted) {
         setState(() => _status = 'Failed: $error');
@@ -196,6 +216,7 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
         ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
+      memoryTimer.cancel();
       WidgetsBinding.instance.removeTimingsCallback(timings);
       await SystemChrome.setPreferredOrientations(DeviceOrientation.values);
       if (mounted) setState(() => _running = false);
@@ -205,6 +226,75 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
   Future<int> _cpuTime() async {
     if (!Platform.isAndroid) return 0;
     return await _native.invokeMethod<int>('cpuTimeMs') ?? 0;
+  }
+
+  Future<void> _finishRun(
+    Stopwatch suite,
+    int cpuBefore,
+    int memoryBefore, {
+    required int? collectCallMs,
+  }) async {
+    suite.stop();
+    final cpuDelta = (await _cpuTime()) - cpuBefore;
+    final finalMemory = await _memoryBytes();
+    _memorySamples.add(finalMemory);
+    final memoryDelta = (finalMemory - memoryBefore) / (1024 * 1024);
+    final averageMemory =
+        _memorySamples.reduce((a, b) => a + b) /
+        _memorySamples.length /
+        (1024 * 1024);
+    final peakMemory = _memorySamples.reduce(max) / (1024 * 1024);
+    final sortedFrames = [..._frameDurationsMs]..sort();
+    double percentile(double value) {
+      if (sortedFrames.isEmpty) return 0;
+      final index = ((sortedFrames.length - 1) * value).round();
+      return sortedFrames[index];
+    }
+
+    final result = <String, Object?>{
+      'mode': _idleOnly ? 'network_monitor_idle' : 'full_suite',
+      'suite_wall_ms': suite.elapsedMilliseconds,
+      'suite_cpu_ms': cpuDelta,
+      'suite_cpu_percent': double.parse(
+        (cpuDelta * 100 / suite.elapsedMilliseconds).toStringAsFixed(2),
+      ),
+      'memory_average_mb': double.parse(averageMemory.toStringAsFixed(2)),
+      'memory_peak_mb': double.parse(peakMemory.toStringAsFixed(2)),
+      'memory_delta_mb': double.parse(memoryDelta.toStringAsFixed(2)),
+      'frame_count': sortedFrames.length,
+      'frame_p95_ms': double.parse(percentile(.95).toStringAsFixed(2)),
+      'frame_p99_ms': double.parse(percentile(.99).toStringAsFixed(2)),
+      'jank_32ms': _slowFrames,
+      'frozen_700ms': sortedFrames.where((value) => value >= 700).length,
+      'collect_call_ms': collectCallMs,
+      'scenarios': _scenarios,
+    };
+    final encoded = const JsonEncoder.withIndent('  ').convert(result);
+    await _native.invokeMethod<String>('writePerformanceResult', {
+      'content': encoded,
+    });
+    final compactResult = jsonEncode(result);
+    const chunkSize = 2500;
+    final chunkCount = (compactResult.length / chunkSize).ceil();
+    for (var index = 0; index < chunkCount; index++) {
+      final start = index * chunkSize;
+      final end = min(start + chunkSize, compactResult.length);
+      debugPrint(
+        'TD_PERF_RESULT_PART=${index + 1}/$chunkCount:${compactResult.substring(start, end)}',
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _status = _idleOnly
+          ? 'Completed · network monitor idle workload'
+          : 'Completed · all behavior collectors exercised';
+      _cpu = '$cpuDelta ms';
+      _memory =
+          '${memoryDelta >= 0 ? '+' : ''}${memoryDelta.toStringAsFixed(2)} MB';
+      _frames = '$_slowFrames frames';
+      _collect = collectCallMs == null ? '—' : '$collectCallMs ms';
+      _latestResult = encoded;
+    });
   }
 
   Future<int> _memoryBytes() async {
@@ -220,9 +310,19 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
   ) async {
     if (mounted) setState(() => _status = status);
     final watch = Stopwatch()..start();
+    final cpuBefore = await _cpuTime();
     await action();
     watch.stop();
-    _scenarios.add({'id': id, 'wall_ms': watch.elapsedMilliseconds});
+    final cpuMs = (await _cpuTime()) - cpuBefore;
+    final wallMs = max(1, watch.elapsedMilliseconds);
+    _scenarios.add({
+      'id': id,
+      'wall_ms': wallMs,
+      'cpu_ms': cpuMs,
+      'cpu_percent': double.parse(
+        (cpuMs * 100 / wallMs).toStringAsFixed(2),
+      ),
+    });
     if (mounted) setState(() => _completed++);
   }
 
