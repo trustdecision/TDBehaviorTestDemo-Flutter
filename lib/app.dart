@@ -9,20 +9,25 @@ class TDBehaviorTestDemo extends StatelessWidget {
   const TDBehaviorTestDemo({super.key});
 
   static const _performanceAutorun = bool.fromEnvironment('TD_PERF_AUTORUN');
+  static const _sdkEnabled = bool.fromEnvironment(
+    'TD_PERF_SDK_ENABLED',
+    defaultValue: true,
+  );
 
   @override
   Widget build(BuildContext context) {
-    return TDBehaviorWidget(
-      key: const Key('root_layout'),
-      child: MaterialApp(
-        title: 'TDBehavior Test Demo',
-        debugShowCheckedModeBanner: false,
-        theme: buildDemoTheme(),
-        navigatorObservers: [TDBehaviorWidget.getRouteObserver()],
-        home: _performanceAutorun
-            ? const PerformanceLabPage()
-            : const LoginPage(),
-      ),
+    final app = MaterialApp(
+      title: 'TDBehavior Test Demo',
+      debugShowCheckedModeBanner: false,
+      theme: buildDemoTheme(),
+      navigatorObservers: _sdkEnabled
+          ? [TDBehaviorWidget.getRouteObserver()]
+          : const [],
+      home: _performanceAutorun
+          ? const PerformanceLabPage()
+          : const LoginPage(),
     );
+    if (!_sdkEnabled) return app;
+    return TDBehaviorWidget(key: const Key('root_layout'), child: app);
   }
 }

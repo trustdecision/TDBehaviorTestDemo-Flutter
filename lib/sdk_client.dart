@@ -20,9 +20,12 @@ class SdkClient extends ChangeNotifier {
   String _version = 'loading';
 
   bool get busy => _busy;
-  String get sdkStatus => _initializationError == null
-      ? 'Behavior SDK enabled · MobRisk $_version'
-      : 'SDK initialization failed: $_initializationError';
+  String get sdkStatus {
+    final behaviorVersion = 'Behavior SDK ${TDBehavior.internalVersion}';
+    return _initializationError == null
+        ? '$behaviorVersion · MobRisk $_version'
+        : '$behaviorVersion\nSDK initialization failed: $_initializationError';
+  }
 
   Future<void> initializeAndStart() async {
     if (_initialized) return;

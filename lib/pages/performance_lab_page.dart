@@ -23,6 +23,10 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
   static const _native = MethodChannel('tdbehavior_test_demo/native');
   static const _autorun = bool.fromEnvironment('TD_PERF_AUTORUN');
   static const _idleOnly = bool.fromEnvironment('TD_PERF_IDLE_ONLY');
+  static const _sdkEnabled = bool.fromEnvironment(
+    'TD_PERF_SDK_ENABLED',
+    defaultValue: true,
+  );
   final _account = TextEditingController();
   final _password = TextEditingController();
   final _accountFocus = FocusNode();
@@ -196,17 +200,21 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
           ]);
         },
       );
-      final collectWatch = Stopwatch()..start();
-      await _measure('collect_sync', '11/11 · Behavior collect', () async {
-        final result = await SdkClient.instance.collectOnly();
-        if (result['code'] != 0) throw StateError('${result['msg']}');
-      });
-      collectWatch.stop();
+      int? collectCallMs;
+      if (_sdkEnabled) {
+        final collectWatch = Stopwatch()..start();
+        await _measure('collect_sync', '11/11 · Behavior collect', () async {
+          final result = await SdkClient.instance.collectOnly();
+          if (result['code'] != 0) throw StateError('${result['msg']}');
+        });
+        collectWatch.stop();
+        collectCallMs = collectWatch.elapsedMilliseconds;
+      }
       await _finishRun(
         suite,
         cpuBefore,
         memoryBefore,
-        collectCallMs: collectWatch.elapsedMilliseconds,
+        collectCallMs: collectCallMs,
       );
     } catch (error) {
       if (mounted) {
@@ -319,9 +327,7 @@ class _PerformanceLabPageState extends State<PerformanceLabPage> {
       'id': id,
       'wall_ms': wallMs,
       'cpu_ms': cpuMs,
-      'cpu_percent': double.parse(
-        (cpuMs * 100 / wallMs).toStringAsFixed(2),
-      ),
+      'cpu_percent': double.parse((cpuMs * 100 / wallMs).toStringAsFixed(2)),
     });
     if (mounted) setState(() => _completed++);
   }
