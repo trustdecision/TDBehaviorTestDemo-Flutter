@@ -27,7 +27,7 @@ class SdkClient extends ChangeNotifier {
         : '$behaviorVersion\nSDK initialization failed: $_initializationError';
   }
 
-  Future<void> initializeAndStart() async {
+  Future<void> initialize() async {
     if (_initialized) return;
     try {
       await _plugin.initWithOptions({
@@ -45,7 +45,6 @@ class SdkClient extends ChangeNotifier {
         'behaviorCollectTimeOut': DemoConfig.behaviorCollectTimeout,
         'behaviorKeepNaviInfo': DemoConfig.behaviorKeepNaviInfo,
       });
-      _plugin.start();
       _version = await _plugin.getSDKVersion();
       _initialized = true;
       _initializationError = null;
@@ -53,6 +52,10 @@ class SdkClient extends ChangeNotifier {
       _initializationError = error.toString();
     }
     notifyListeners();
+  }
+
+  void start() {
+    if (_initialized) _plugin.start();
   }
 
   Future<String> collectAndQuery() => _runExclusive(() async {

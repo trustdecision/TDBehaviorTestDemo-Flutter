@@ -10,7 +10,12 @@ Future<void> main() async {
     defaultValue: true,
   );
   if (sdkEnabled) {
-    await SdkClient.instance.initializeAndStart();
+    await SdkClient.instance.initialize();
   }
   runApp(const TDBehaviorTestDemo());
+  if (sdkEnabled) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      SdkClient.instance.start();
+    });
+  }
 }

@@ -28,6 +28,11 @@ class TDBehaviorTestDemo extends StatelessWidget {
           : const LoginPage(),
     );
     if (!_sdkEnabled) return app;
-    return TDBehaviorWidget(key: const Key('root_layout'), child: app);
+    return TDBehaviorWidget(
+      key: const Key('root_layout'),
+      autoStart: false,
+      autoRegisterNavigatorObserver: false,
+      child: app,
+    );
   }
 }
